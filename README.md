@@ -3,9 +3,42 @@
 [![CI](https://github.com/PlatformStackPulse/tf-atom-lb-listener-aws/actions/workflows/ci.yml/badge.svg)](https://github.com/PlatformStackPulse/tf-atom-lb-listener-aws/actions/workflows/ci.yml)
 ![Terraform](https://img.shields.io/badge/terraform-%3E%3D1.6.0-blueviolet)
 
-## Purpose
+Terraform atom that manages a single AWS Load Balancer **listener** (`aws_lb_listener`) — how an ALB/NLB accepts incoming traffic and what it does with it (forward, redirect, or fixed-response). Naming and tags are derived from the [tf-label](https://github.com/PlatformStackPulse/tf-label) context module.
 
-Terraform atom: AWS LB Listener - defines how a load balancer accepts traffic.
+## Features
+
+- Creates an `aws_lb_listener` on a supplied load balancer ARN, with configurable `port` and `protocol` (HTTP, HTTPS, TCP, TLS).
+- HTTPS/TLS support: `ssl_policy` and `certificate_arn` are applied automatically only for `HTTPS`/`TLS` protocols and omitted otherwise.
+- Three default-action types via `default_action_type`:
+  - `forward` — forwards to a `target_group_arn`.
+  - `redirect` — configurable `redirect_port`, `redirect_protocol`, and `redirect_status_code` (e.g. HTTP→HTTPS).
+  - `fixed-response` — configurable `fixed_response_content_type`, `fixed_response_message_body`, and `fixed_response_status_code`.
+- `enabled = false` (via tf-label context) makes the module a no-op — creates zero resources.
+- Consistent naming and tagging through the tf-label context (`namespace`, `stage`, `name`, `attributes`, `tags`, …).
+
+## Usage
+
+```hcl
+module "https_listener" {
+  source = "git::https://github.com/PlatformStackPulse/tf-atom-lb-listener-aws.git?ref=v1.0.0"
+
+  # tf-label context (drives naming + tags)
+  namespace = "eg"
+  stage     = "prod"
+  name      = "web"
+
+  # required
+  load_balancer_arn = module.alb.arn
+
+  # HTTPS forward to a target group
+  protocol         = "HTTPS"
+  port             = 443
+  certificate_arn  = module.acm.certificate_arn
+
+  default_action_type = "forward"
+  target_group_arn    = module.target_group.arn
+}
+```
 
 ## Module Documentation
 
@@ -78,3 +111,22 @@ Terraform atom: AWS LB Listener - defines how a load balancer accepts traffic.
 | <a name="output_enabled"></a> [enabled](#output\_enabled) | Whether the module is enabled |
 | <a name="output_id"></a> [id](#output\_id) | ID of the listener |
 <!-- END_TF_DOCS -->
+
+## Tests
+
+Unit tests use the Terraform test framework with a **mock AWS provider** (no real AWS calls, no credentials needed). They assert on plan-known values only — the tf-label `id`, planned resource counts, and input pass-throughs — since computed attributes (listener `id`/`arn`) are unknown under a mock provider.
+
+```bash
+# Unit tests (mock provider — fast, no credentials)
+terraform init -backend=false
+terraform test -test-directory=tests/unit
+
+# or via the Makefile
+make test-unit
+```
+
+Integration tests (`tests/integration/`) exercise a real AWS provider and require valid credentials:
+
+```bash
+terraform test -test-directory=tests/integration   # or: make test-integration
+```
