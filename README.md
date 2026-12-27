@@ -26,7 +26,7 @@ Terraform atom that manages a single AWS Load Balancer **listener** (`aws_lb_lis
 
 ```hcl
 module "https_listener" {
-  source = "git::https://github.com/PlatformStackPulse/tf-atom-lb-listener-aws.git?ref=v1.0.0"
+  source = "git::https://github.com/PlatformStackPulse/tf-atom-lb-listener-aws.git?ref=v1.2.0"
 
   # tf-label context (drives naming + tags)
   namespace = "eg"
